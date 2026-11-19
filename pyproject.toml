@@ -1,0 +1,8 @@
+[project]
+name = "o4aa-gep"
+version = "0.1.0"
+requires-python = ">=3.13"
+dependencies = [
+    "google-adk[a2a,agent-identity,mcp]==2.13.0",
+    "google-cloud-aiplatform[agent-engines]>=2.2,<3",
+]

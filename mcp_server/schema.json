@@ -1,0 +1,24 @@
+{
+  "tools": [
+    {
+      "name": "get_transaction",
+      "description": "Retrieve transaction details by transaction ID.\n\nArgs:\n transaction_id: The transaction ID to look up (e.g., \"txn_00001\").\n\nReturns:\n A dictionary with transaction details: transaction_id, amount, currency, account, status, merchant, timestamp, and description.\n",
+      "inputSchema": {
+        "properties": {
+          "transaction_id": {
+            "title": "Transaction Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "transaction_id"
+        ],
+        "title": "get_transactionArguments",
+        "type": "object"
+      },
+      "annotations": {
+        "readOnlyHint": true
+      }
+    }
+  ]
+}

@@ -1,0 +1,6 @@
+name: projects/YOUR_PROJECT_ID/locations/us-central1/authzExtensions/mcp-debugger-ext
+service: YOUR-EXTENSION-HOST
+authority: YOUR-EXTENSION-HOST
+timeout: 10s
+failOpen: true
+description: "MCP Debugger -- pass-through extension with request/response logging"

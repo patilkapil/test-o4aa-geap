@@ -1,0 +1,8 @@
+mcp>=1.27.0,<2
+uvicorn>=0.47.0
+starlette>=0.52.0
+sse-starlette>=3.4.0
+pydantic>=2.13.0
+python-dotenv>=1.0.1
+PyJWT[cryptography]>=2.8.0
+requests>=2.31.0

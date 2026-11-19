@@ -1,0 +1,16 @@
+name: projects/YOUR_PROJECT_ID/locations/us-central1/authzPolicies/mcp-debugger-policy
+action: CUSTOM
+customProvider:
+  authzExtension:
+    resources:
+    - projects/YOUR_PROJECT_NUMBER/locations/us-central1/authzExtensions/mcp-debugger-ext
+policyProfile: CONTENT_AUTHZ
+target:
+  resources:
+  - projects/YOUR_PROJECT_NUMBER/locations/us-central1/agentGateways/us-central1-gw
+httpRules:
+- to:
+    operations:
+    - paths:
+      - prefix: /
+  when: "request.host == 'YOUR-MCP-SERVER-HOSTNAME'"
