@@ -30,6 +30,36 @@ Security controls:
 
 ---
 
+## Architecture
+
+The flow has two parts: a **one-time setup** that connects the agent to Okta, and a **runtime flow** that happens on every user request.
+
+### Part 1: Setup (one-time)
+
+![Setup flow](docs/setup.png)
+
+1. **Register agent:** The GEP Agent is deployed and registered in the Google Cloud **Agent Registry**.
+2. **Import (sync) agents from GEP:** Okta imports the agent from the Agent Registry and creates an **AI Agent Identity**.
+3. **Owner assigned:** A user in Okta is assigned as the owner of the AI Agent Identity.
+4. **Resource access:** The AI Agent Identity is given access to the MCP server, APIs and agents registered in Okta.
+5. **Protects / issues tokens:** The Okta **AuthZ Server** protects those resources and issues the tokens used to access them.
+
+### Part 2: Runtime (every request)
+
+![Runtime flow](docs/runtime.png)
+
+6. **User login:** The user signs in with Okta. Their `id_token` is passed to the agent as the `X-User-Token` header.
+7. **Scan prompt / verdict:** Before the model runs, the agent sends the prompt to **Model Armor** and gets back a verdict.
+   - **7.1 On MATCH_FOUND:** If the prompt is flagged, the agent blocks the request and calls the Okta Management API to deactivate the agent's Okta app (the kill switch). The next token exchange then fails (see the red path on the right of the diagram).
+8. **Egress:** If the prompt is clean, the agent sends its outbound MCP request to the **Agent Gateway**.
+9. **Process request / inject bearer:** The gateway sends the request to the **Service Extension**, which adds the `x-mcp-bearer` header and hands it back.
+   - **9.1 XAA token exchange:** To get that token, the extension exchanges the user's ID token with the Okta AuthZ Server (ID token → ID-JAG → access token). If the Okta app has been deactivated, this exchange fails and no token is issued.
+10. **Forward with bearer:** The gateway forwards the request, with the bearer token, to the **MCP server** on Cloud Run.
+
+> The diagrams are in `docs/` as PNG and SVG files (`setup.png`, `runtime.png`).
+
+---
+
 ## Read this before you start
 
 **The setup has a specific order.** You must deploy the agent to GEP first, then import it into Okta. The agent is registered under **Directory → AI Agents** in Okta — the credentials from that entry are used everywhere (web app login, XAA token exchange, agent deactivation).
@@ -654,6 +684,23 @@ Open `http://localhost:5000` in your browser.
 | Web App | Terminal running `python run.py` |
 
 > **Demo note:** The XAA extension logs the full Okta token exchange responses, including partial token values. This is intentional — it lets you follow exactly what is happening during the two-step flow. In production, strip token values from logs before enabling persistent log storage.
+
+---
+
+## Demo shortcuts — address before production
+
+This is a proof of concept. The following are deliberate shortcuts and need hardening before real use:
+
+| Area | Current behaviour | Before production |
+|---|---|---|
+| Flask secret | `FLASK_SECRET_KEY` falls back to `dev-secret-change-me` | Always set a strong random value; fail on startup if unset |
+| Session storage | Okta access and ID tokens are stored in Flask's signed (not encrypted) session cookie | Keep tokens server-side; put only a session ID in the cookie |
+| Cookie flags | `Secure`, `HttpOnly`, `SameSite` not explicitly set | Set all three |
+| Extension failure mode | XAA extension policy uses `failOpen: true`, so if the extension is down the request goes through with `X-User-Token` still attached | Use `failOpen: false`, or make the MCP server reject/strip `X-User-Token` |
+| Logout | `/auth/logout` clears the local session only; tokens are not revoked at Okta | Call Okta's revocation endpoint and end the Okta session |
+| Expiry / refresh | ID token expiry is not checked and there is no refresh flow | Check `exp`, refresh or re-authenticate before calling the agent |
+| Kill switch | Uses a long-lived Okta SSWS API token (`OKTA_MGMT_API_TOKEN`) | Use OAuth service-app credentials with least-privilege scopes, stored in Secret Manager |
+| Logging | Verbose logging is left on intentionally so the flow is easy to debug and demonstrate. The webapp (`webapp/app/auth/routes.py`) prints the full Okta access and ID tokens, the MCP server (`mcp_server/main.py`) logs all incoming request headers (including `Authorization`, `x-mcp-bearer` and `X-User-Token`), and the XAA extension (`xaa_extension/interceptor.py`) prints the first 300 characters of the Okta token-exchange responses | Remove these statements or redact tokens and sensitive headers; never log credentials in a real deployment, and treat logs from demo runs as sensitive |
 
 ---
 
